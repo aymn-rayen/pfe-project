@@ -1,0 +1,152 @@
+@startuml
+title Diagramme de Séquence UML - Processus de Mobilité Interne Intelligente
+
+autonumber
+skinparam Style strictuml
+skinparam ParticipantPadding 10
+skinparam BoxPadding 10
+
+' ----------------------------------------------------
+' DÉFINITION DES ACTEURS ET COMPOSANTS (BOXES TRANSPARENTES)
+' ----------------------------------------------------
+actor "Manager" as Manager
+actor "Admin RH / DRH" as DRH
+
+    participant "Mobilite.jsx" as UI <<Page>>
+
+
+    participant "endpoints/matching.py" as MatchRouter <<Router>>
+    participant "endpoints/mobilites.py" as MobRouter <<Router>>
+    participant "crud.py" as CRUD <<Controller>>
+
+
+    database "GPEC DB" as DBGpec
+    database "NOVA-RH DB" as DBNova
+
+
+' ----------------------------------------------------
+' ÉTAPE 1 : SIMULATION & MATCHING INVERSE
+' ----------------------------------------------------
+== 1. Aide au Matching (Matching Inverse) ==
+
+Manager -> UI : Sélectionner un agent (matricule)
+activate UI
+UI -> MatchRouter : GET /api/matching/agent/{matricule}
+activate MatchRouter
+
+MatchRouter -> CRUD : get_eligible_postes(db_gpec, db_nova, matricule)
+activate CRUD
+
+CRUD -> DBNova : Query GaAgent (formations, events)
+activate DBNova
+DBNova --> CRUD : GaAgent Instance (Profil Réel)
+deactivate DBNova
+
+CRUD -> DBGpec : Query GpecEvaluation (Confirmée)
+activate DBGpec
+DBGpec --> CRUD : GpecEvaluation (Niveaux réels)
+deactivate DBGpec
+
+CRUD -> DBGpec : Query GpecConditionPoste (Postes vacants actifs)
+activate DBGpec
+DBGpec --> CRUD : List[GpecConditionPoste]
+deactivate DBGpec
+
+loop Pour chaque Poste Vacant
+    CRUD -> CRUD : is_agent_eligible(agent, condition)
+    note right of CRUD
+        Phase 1 : Filtrage administratif
+        (Age, Ancienneté, Diplôme, Sanctions)
+    end note
+    
+    alt Agent éligible administrativement
+        CRUD -> CRUD : Calcul Weighted Score (Savoir, SF, SE)
+        
+        alt Weighted Score >= 40% (SEUIL_WEIGHTED)
+            CRUD -> CRUD : Calcul Cosine Similarity (Alignement IA)
+        else Weighted Score < 40%
+            CRUD -> CRUD : Marquer comme rejeté (motif technique)
+        end
+    end
+end
+
+CRUD --> MatchRouter : matching_results (List[dict])
+deactivate CRUD
+MatchRouter --> UI : HTTP 200 OK (Liste des postes + Scores)
+deactivate MatchRouter
+UI --> Manager : Affichage des opportunités d'évolution (Triées par score)
+deactivate UI
+
+' ----------------------------------------------------
+' ÉTAPE 2 : INITIATION D'UN VOEU DE MOBILITÉ
+' ----------------------------------------------------
+== 2. Initiation du Workflow de Mobilité ==
+
+Manager -> UI : Proposer la mobilité de l'agent sur un poste
+activate UI
+UI -> MobRouter : POST /api/mobilites/voeux
+activate MobRouter
+
+MobRouter -> CRUD : create_voeu_mobilite(db_gpec, voeu_data)
+activate CRUD
+CRUD -> DBGpec : INSERT INTO gpec_voeu_mobilite (Statut='En attente')
+activate DBGpec
+DBGpec --> CRUD : GpecVoeuMobilite Instance
+deactivate DBGpec
+CRUD --> MobRouter : GpecVoeuMobilite Instance
+deactivate CRUD
+
+MobRouter --> UI : HTTP 201 Created
+deactivate MobRouter
+UI --> Manager : Notification de succès (Voeu enregistré en attente)
+deactivate UI
+
+' ----------------------------------------------------
+' ÉTAPE 3 : ARBITRAGE & VALIDATION DRH
+' ----------------------------------------------------
+== 3. Arbitrage & Historisation DRH ==
+
+DRH -> UI : Accéder à l'onglet "Validation DRH"
+activate UI
+UI -> MobRouter : GET /api/mobilites/voeux
+activate MobRouter
+MobRouter -> CRUD : get_all_voeux(db_gpec, db_nova)
+activate CRUD
+CRUD --> MobRouter : List[VoeuMobiliteOut] (avec infos enrichies)
+deactivate CRUD
+MobRouter --> UI : HTTP 200 OK (Voeux en attente)
+deactivate MobRouter
+UI --> DRH : Affichage des dossiers de mobilité
+deactivate UI
+
+DRH -> UI : Approuver et Valider le dossier
+activate UI
+UI -> MobRouter : POST /api/mobilites/valider/{voeu_id}
+activate MobRouter
+
+MobRouter -> CRUD : valider_mobilite(db_gpec, db_nova, voeu_id)
+activate CRUD
+
+CRUD -> DBGpec : Query Voeu de mobilité
+activate DBGpec
+DBGpec --> CRUD : GpecVoeuMobilite (matricule, code_poste)
+deactivate DBGpec
+
+CRUD -> DBNova : Query Infos Agent & Poste cible
+activate DBNova
+DBNova --> CRUD : GaAgent & TRefEmplois details
+deactivate DBNova
+
+CRUD -> DBGpec : UPDATE gpec_voeu_mobilite SET statut='VALIDE' WHERE id=voeu_id
+activate DBGpec
+DBGpec --> CRUD : OK (Statut mis à jour)
+deactivate DBGpec
+
+CRUD --> MobRouter : GpecVoeuMobilite (Instance mise à jour)
+deactivate CRUD
+MobRouter --> UI : HTTP 200 OK (Dossier clos & validé)
+deactivate MobRouter
+UI --> DRH : Notification succès (Statut mis à jour en 'VALIDE')
+deactivate UI
+
+@enduml

@@ -1,0 +1,5 @@
+/* App.css — layout shells only, index.css handles design system */
+.app-root {
+  display: flex;
+  min-height: 100vh;
+}

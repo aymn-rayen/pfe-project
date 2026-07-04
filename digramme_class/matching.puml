@@ -1,0 +1,184 @@
+@startuml
+title Matching Intelligent GPEC 
+
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+skinparam shadowing false
+
+' =====================================
+' Acteurs et Participants
+' =====================================
+
+actor "Gestionnaire RH" as RH
+
+participant "matchingUI : InterfaceMatching" as UI
+
+participant "matchingController : ControleurMatching" as CTRL
+
+participant "matchingEngine : MoteurMatching" as MM
+
+participant "gpecRepository : GPEC_DB" as DB
+
+actor "NOVA-RH" as NOVA
+
+' =====================================
+' 1. Lancement du matching
+' =====================================
+
+RH -> UI : lancerMatching(codePoste)
+
+activate UI
+
+UI -> CTRL : demanderMatching(codePoste)
+
+activate CTRL
+
+' =====================================
+' 2. Chargement des données
+' =====================================
+
+CTRL -> DB : recupererConditionsPoste()
+
+activate DB
+
+DB --> CTRL : conditionsPoste
+
+CTRL -> DB : recupererCompetencesRequises()
+
+DB --> CTRL : profilCible
+
+CTRL -> DB : recupererEvaluationsValidees()
+
+DB --> CTRL : evaluationsValidees
+
+deactivate DB
+
+CTRL -> NOVA : recupererAgents()
+
+activate NOVA
+
+NOVA --> CTRL : agentsBruts
+
+deactivate NOVA
+
+' =====================================
+' 3. Exécution du matching
+' =====================================
+
+CTRL -> MM : executeMatching(exigencesPoste,\nevaluationsValidees,\nagentsBruts)
+
+activate MM
+
+' =====================================
+' Phase 1 : Filtrage administratif
+' =====================================
+
+MM -> MM : filtrerEligibilite()
+
+note right
+
+Critères RH :
+- âge maximum
+- ancienneté minimale
+- diplômes requis
+- absence de sanctions
+
+end note
+
+' =====================================
+' 4. Vérification éligibilité
+' =====================================
+
+alt aucun agent éligible
+
+MM --> CTRL : listeVide
+
+CTRL --> UI : afficherMessage("Aucun candidat éligible")
+
+else agents éligibles
+
+' =====================================
+' Phase 2 : Score pondéré
+' =====================================
+
+loop pour chaque agent éligible
+
+MM -> MM : calculerWeightedScore()
+
+note right
+
+Pondération :
+- Savoir-faire : 50%
+- Savoir-être : 30%
+- Savoir : 20%
+
+end note
+
+alt scoreWeighted < seuil
+
+MM -> MM : exclureAgent()
+
+else scoreWeighted >= seuil
+
+MM -> MM : ajouterAgentRetenu()
+
+end
+
+end
+
+' =====================================
+' 5. Vérification candidats retenus
+' =====================================
+
+alt aucun agent retenu
+
+MM --> CTRL : listeVide
+
+CTRL --> UI : afficherMessage("Aucun candidat qualifié")
+
+else agents retenus
+
+' =====================================
+' Phase 3 : Similarité Cosinus
+' =====================================
+
+loop pour chaque agent retenu
+
+MM -> MM : calculerCosineSimilarity()
+
+end
+
+' =====================================
+' 6. Classement final
+' =====================================
+
+MM -> MM : trierParScoreGlobal()
+
+note right
+
+Priorisation des candidats
+les plus compatibles
+
+end note
+
+MM --> CTRL : listeTriee
+
+CTRL --> UI : afficherResultats()
+
+UI --> RH : afficherDashboard(listeTriee)
+
+end
+
+end
+
+' =====================================
+' Fin des traitements
+' =====================================
+
+deactivate MM
+
+deactivate CTRL
+
+deactivate UI
+
+@enduml

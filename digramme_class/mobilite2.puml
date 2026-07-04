@@ -1,0 +1,139 @@
+@startuml
+title Diagramme de Séquence UML - Processus de Mobilité Interne Intelligente (RBAC Validé)
+
+autonumber
+skinparam Style strictuml
+skinparam ParticipantPadding 10
+skinparam BoxPadding 10
+
+actor "Manager" as Manager
+actor "Admin RH / DRH" as DRH
+
+    participant "Mobilite.jsx" as UI <<Page>>
+
+    participant "endpoints/matching.py" as MatchRouter <<Router>>
+    participant "endpoints/mobilites.py" as MobRouter <<Router>>
+    participant "crud.py" as CRUD <<Controller>>
+
+    database "GPEC DB" as DBGpec
+    database "NOVA-RH DB" as DBNova
+
+' ----------------------------------------------------
+' SCÉNARIO A : PROCESSUS COLLABORATIF INITIÉ PAR LE MANAGER
+' ----------------------------------------------------
+== SCÉNARIO A : Processus Collaboratif (Manager -> Approbation DRH) ==
+
+Manager -> UI : Sélectionner un agent & simuler
+activate UI
+UI -> MatchRouter : GET /api/matching/agent/{matricule}
+activate MatchRouter
+MatchRouter -> CRUD : get_eligible_postes(db_gpec, db_nova, matricule)
+activate CRUD
+CRUD --> MatchRouter : matching_results (List[dict])
+deactivate CRUD
+MatchRouter --> UI : HTTP 200 OK (Postes + Scores)
+deactivate MatchRouter
+UI --> Manager : Affiche les postes compatibles
+
+Manager -> UI : Cliquer sur "Proposer une mobilité"
+UI -> MobRouter : POST /api/mobilites/voeux (initiateur="Manager")
+activate MobRouter
+MobRouter -> CRUD : create_voeu_mobilite(db_gpec, voeu_data)
+activate CRUD
+CRUD -> DBGpec : INSERT INTO gpec_voeu_mobilite (Statut='En attente')
+activate DBGpec
+DBGpec --> CRUD : GpecVoeuMobilite
+deactivate DBGpec
+CRUD --> MobRouter : GpecVoeuMobilite
+deactivate CRUD
+MobRouter --> UI : HTTP 201 Created
+deactivate MobRouter
+UI --> Manager : Notification : Demande soumise à la DRH
+deactivate UI
+
+... Plus tard ...
+
+DRH -> UI : Ouvrir l'onglet "Validation DRH"
+activate UI
+UI -> MobRouter : GET /api/mobilites/voeux
+activate MobRouter
+MobRouter -> CRUD : get_all_voeux(db_gpec, db_nova)
+activate CRUD
+CRUD --> MobRouter : List[VoeuMobiliteOut]
+deactivate CRUD
+MobRouter --> UI : HTTP 200 OK
+deactivate MobRouter
+UI --> DRH : Liste des demandes en attente
+
+DRH -> UI : Cliquer sur "Approuver et Valider"
+UI -> MobRouter : POST /api/mobilites/valider/{voeu_id}
+activate MobRouter
+MobRouter -> CRUD : valider_mobilite(db_gpec, db_nova, voeu_id)
+activate CRUD
+CRUD -> DBGpec : INSERT INTO mobilites_validees (Historique)
+activate DBGpec
+DBGpec --> CRUD : OK
+deactivate DBGpec
+CRUD -> DBGpec : DELETE FROM gpec_voeu_mobilite WHERE id=voeu_id
+activate DBGpec
+DBGpec --> CRUD : OK
+deactivate DBGpec
+CRUD --> MobRouter : GpecHistoriqueMobilite
+deactivate CRUD
+MobRouter --> UI : HTTP 200 OK
+deactivate MobRouter
+UI --> DRH : Mobilité officiellement validée & historisée
+deactivate UI
+
+' ----------------------------------------------------
+' SCÉNARIO B : PROCESSUS DIRECT INITIÉ PAR L'ADMIN RH
+' ----------------------------------------------------
+== SCÉNARIO B : Affectation Directe par l'Admin RH (Raccourci) ==
+
+DRH -> UI : Sélectionner un agent & simuler
+activate UI
+UI -> MatchRouter : GET /api/matching/agent/{matricule}
+activate MatchRouter
+MatchRouter -> CRUD : get_eligible_postes(db_gpec, db_nova, matricule)
+activate CRUD
+CRUD --> MatchRouter : matching_results (List[dict])
+deactivate CRUD
+MatchRouter --> UI : HTTP 200 OK
+deactivate MatchRouter
+UI --> DRH : Affiche les postes compatibles
+
+DRH -> UI : Cliquer sur "Affecter directement"
+UI -> MobRouter : POST /api/mobilites/voeux (initiateur="Admin")
+activate MobRouter
+MobRouter -> CRUD : create_voeu_mobilite(db_gpec, voeu_data)
+activate CRUD
+CRUD -> DBGpec : INSERT INTO gpec_voeu_mobilite (Statut='En attente')
+activate DBGpec
+DBGpec --> CRUD : GpecVoeuMobilite (voeu_id)
+deactivate DBGpec
+CRUD --> MobRouter : GpecVoeuMobilite
+deactivate CRUD
+MobRouter --> UI : HTTP 201 Created
+deactivate MobRouter
+
+note over UI, MobRouter
+  Le rôle Admin RH déclenche immédiatement
+  la validation automatique du vœu créé
+end note
+
+UI -> MobRouter : POST /api/mobilites/valider/{voeu_id}
+activate MobRouter
+MobRouter -> CRUD : valider_mobilite(db_gpec, db_nova, voeu_id)
+activate CRUD
+CRUD -> DBGpec : INSERT INTO mobilites_validees & DELETE voeu
+activate DBGpec
+DBGpec --> CRUD : OK
+deactivate DBGpec
+CRUD --> MobRouter : GpecHistoriqueMobilite
+deactivate CRUD
+MobRouter --> UI : HTTP 200 OK
+deactivate MobRouter
+UI --> DRH : Mobilité affectée et validée instantanément
+deactivate UI
+
+@endum

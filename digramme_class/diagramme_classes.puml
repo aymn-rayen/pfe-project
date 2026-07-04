@@ -1,0 +1,255 @@
+@startuml
+title Diagramme de classes global - Système GPEC (Strictement Conforme aux Normes UML)
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+' ==========================================================
+' ======================= PACKAGE NOVA ======================
+' ==========================================================
+
+package "NOVA RH" {
+
+class TRefEmplois <<entity>> {
+  -codeemplois : string
+  -libellelongemplois : string
+  -libellecourtemplois : string
+  -estactif : boolean
+  -chef_dep_div : boolean
+}
+
+class GaAgent <<entity>> {
+  -matricule : string
+  -nom : string
+  -prenom : string
+  -dateNaissance : date
+  -dateRecrutement : date
+  -libelleEmploi : string
+  -sexe : string
+  -gsp : string
+  -classementPersonnel : string
+  --
+  +calculerAge() : integer
+}
+
+class TRefEventCarriere <<entity>> {
+  -codeEvent : string
+  -libelleEvent : string
+}
+
+class TEventCarriere <<entity>> {
+  -dateEvent : date
+  -intituleEvent : string
+  -famEvent : string
+  -libellePoste : string
+  -codePoste : string
+}
+
+class PromAvNoteAnn <<entity>> {
+  -annee : integer
+  -note : float
+}
+
+class GaFormationSuivie <<entity>> {
+  -theme : string
+  -dateDebut : date
+  -dateFin : date
+}
+
+class GaFormationInitiale <<entity>> {
+  -libelleDiplome : string
+  -niveauFormation : string
+  -dateObtention : date
+}
+
+class FormThemeFormation <<entity>> {
+  -idTheme : integer
+  -libelleTheme : string
+}
+
+class FormSousThemeFormation <<entity>> {
+  -idSousTheme : integer
+  -libelleSousTheme : string
+}
+
+}
+
+' ==========================================================
+' ======================= PACKAGE GPEC ======================
+' ==========================================================
+
+package "Système GPEC & Développement" {
+
+class GpecCategorie <<entity>> {
+  -id : integer
+  -libelle : string
+}
+
+class GpecCompetence <<entity>> {
+  -id : integer
+  -code : string
+  -libelle : string
+}
+
+class GpecCompetenceRequise <<entity>> {
+  -id : integer
+  -niveauRequis : integer
+}
+
+class GpecConditionPoste <<entity>> {
+  -id : integer
+  -libelleposte : string
+  -temp_ST_Poste : integer
+  -anciennete : integer
+  -age_max : integer
+  -ecartClassement : integer
+  -Exercice_responsabilite : string
+}
+note bottom of GpecConditionPoste
+  Note d'Architecture :
+  Cette classe centralise les critères d'éligibilité
+  (administratifs, techniques et carrières) pour
+  garantir une cohésion forte des données.
+end note
+
+class GpecConditionClassement <<entity>> {
+  -id : integer
+  -classement : string
+}
+
+class GpecDiplome <<entity>> {
+  -id : integer
+  -libelle : string
+}
+
+class GpecConditionDiplome <<entity>> {
+  -id : integer
+}
+
+class GpecSanction <<entity>> {
+  -id : integer
+  -typeSanction : string
+  -duree : string
+}
+note bottom of GpecSanction
+  Règle Métier :
+  Définit les critères d'exclusion liés aux sanctions
+  administratives requises pour le poste.
+end note
+
+class GpecPosteVacant <<entity>> {
+  -id : integer
+  -datePublication : date
+  -estActif : boolean
+  -statut : string
+}
+
+class GpecEvaluation <<entity>> {
+  -id : integer
+  -dateEval : date
+  -evaluateur : string
+  -statut : string
+  -score_couverture : double
+}
+
+class GpecEvaluationDetail <<entity>> {
+  -id : integer
+  -niveauObtenu : integer
+}
+
+class GpecEcart <<entity>> {
+  -id : integer
+  -niveauRequis : integer
+  -niveauActuel : integer
+  -ecart : integer
+}
+
+class GpecPlanDeveloppement <<entity>> {
+  -id : integer
+  -formation : string
+  -statut : string
+}
+
+class GpecVoeuMobilite <<entity>> {
+  -id : integer
+  -date_voeu : date
+  -commentaire : string
+  -priorite : integer
+  -statut : string
+  -initiateur : string
+}
+
+class GpecHistoriqueMobilite <<entity>> {
+  -id : integer
+  -ancien_poste : string
+  -date_validation : date
+  -statut : string
+}
+
+' ---------- ÉNUMÉRATIONS UML ----------
+enum StatutMobilite {
+  EN_ATTENTE
+  VALIDEE
+  REFUSEE
+}
+
+enum NiveauCompatibilite {
+  EXCELLENT
+  MOYEN
+  CRITIQUE
+}
+
+}
+
+' ==========================================================
+' ======================== RELATIONS ========================
+' ==========================================================
+
+' ---------- NOVA INTERNE (Flux vertical fluide) ----------
+TRefEmplois "1" -down- "0..*" GaAgent : "emploi"
+GaAgent "1" -down- "0..*" TEventCarriere
+TRefEventCarriere "1" -down- "0..*" TEventCarriere
+
+GaAgent "1" -down- "0..*" PromAvNoteAnn
+GaAgent "1" -down- "0..*" GaFormationSuivie
+GaAgent "1" -down- "0..*" GaFormationInitiale
+
+FormThemeFormation "1" -down- "0..*" FormSousThemeFormation
+FormThemeFormation "1" -down- "0..*" GaFormationSuivie
+
+' ---------- GPEC INTERNE (Flux vertical fluide) ----------
+GpecCategorie "1" -down- "0..*" GpecCompetence
+GpecCompetence "1" -down- "0..*" GpecCompetenceRequise
+
+' La condition possède des critères d'exclusion
+GpecConditionPoste "1" *-down- "0..*" GpecSanction
+GpecConditionPoste "1" *-down- "0..*" GpecConditionClassement
+GpecConditionPoste "1" *-down- "0..*" GpecConditionDiplome
+
+' UML Pur : Relation objet propre vers le Diplôme référentiel
+GpecConditionDiplome "0..*" -down-> "1  +diplomeRequis" GpecDiplome
+
+GpecConditionPoste "1" -down- "0..*" GpecPosteVacant
+
+' ---------- Evaluation & Ecarts ----------
+GpecEvaluation "1" *-down- "1..*" GpecEvaluationDetail
+GpecCompetence "1" -down- "0..*" GpecEvaluationDetail
+
+' Association simple orientée pour le calcul des écarts
+GpecEvaluation "1" -down-> "0..*" GpecEcart : "+ecartsGeneres"
+GpecCompetence "1" -down- "0..*" GpecEcart
+
+GpecEvaluationDetail "1" *-down- "0..*" GpecPlanDeveloppement
+
+
+' ==========================================================
+' ===== DÉCOUPLAGE ET COUPLAGE LOGIQUE (100% CONFORME) =====
+' ==========================================================
+
+note "<b>Note d'Architecture : Couplage Logique Inter-Bases</b>\nIl n'existe aucune clé physique (Foreign Key SQL) entre NOVA-RH et la GPEC.\nLe couplage est assuré de manière logique au niveau applicatif :\n\n• <b>GpecEvaluation</b> fait référence à <i>GaAgent</i> par le matricule\n• <b>GpecVoeuMobilite</b> fait référence à <i>GaAgent</i> par le matricule\n• <b>GpecVoeuMobilite</b> fait référence à <i>TRefEmplois</i> par le code_poste\n• <b>GpecHistoriqueMobilite</b> fait référence à <i>GaAgent</i> par le matricule\n• <b>GpecHistoriqueMobilite</b> fait référence à <i>TRefEmplois</i> par le nouveau_poste\n• <b>GpecCompetenceRequise</b> fait référence à <i>TRefEmplois</i> par le codePoste\n• <b>GpecPosteVacant</b> fait référence à <i>TRefEmplois</i> par le codeemplois\n• <b>GpecSanction</b> fait référence à <i>TEventCarriere</i> par l'event_id" as N_Couplage
+
+' Positionnement de la note entre les deux packages
+"NOVA RH" -[hidden]right- N_Couplage
+N_Couplage -[hidden]right- "Système GPEC & Développement"
+
+@enduml

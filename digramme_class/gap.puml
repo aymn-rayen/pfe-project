@@ -1,0 +1,70 @@
+@startuml
+title Conception : Dashboard Décisionnel Gap Analysis (Standard GL1 Alger)
+
+' Configuration visuelle conforme
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+skinparam shadowing false
+
+actor ":Gestionnaire RH" as RH
+participant "fGap : InterfaceMaster" as UI <<Boundary>>
+participant "cGap : RouteurAPI" as Ctrl <<Control>>
+participant "sGap : ServiceAnalyse" as Service <<Control>>
+database "dbGPEC : BaseDonnees" as DB <<Entity>>
+actor ":Système NOVA-RH" as NOVA <<Secondary>>
+
+RH -> UI : consulterDashboardGap()
+activate UI
+
+UI -> Ctrl : GET /gap/synthese-agents
+activate Ctrl
+
+' 1. Récupération des données globales croisées (PostgreSQL GPEC + NOVA-RH)
+Ctrl -> DB : recupererEvaluationsValidees()
+activate DB
+DB --> Ctrl : listeEvaluations (Base GPEC)
+deactivate DB
+
+Ctrl -> NOVA : recupererDetailsAgents()
+activate NOVA
+NOVA --> Ctrl : listeAgentsBruts (Base NOVA-RH)
+deactivate NOVA
+
+' 2. Intelligence et Transformation (Le cœur du calcul ML / SII)
+Ctrl -> Service : genererSyntheseDecidionnelle(listeEvaluations, listeAgentsBruts)
+activate Service
+
+loop pour chaque Agent dans listeEvaluations
+    Service -> Service : calculerScoreCouverture(SC)
+    note right : SC = (Σ min(Ai, Pi) / Σ Pi) * 100
+    
+    Service -> Service : analyserGraviteEcarts(En)
+    note right : En = (Acquis - Requis) / Requis\nCompte En <= -50% (Critique)
+    
+    Service -> Service : determinerStatutBadge()
+    note left : Statut basé sur le duo (SC, En)
+end
+
+' 3. Priorisation Automatique (ML / Business Intelligence)
+Service -> Service : trierParPriorite(SC ASC)
+note right : Priorisation des agents\nles plus fragiles (SC minimum)
+
+Service --> Ctrl : JSON_Regroupe (Master + Details)
+deactivate Service
+
+' 4. Restitution et Affichage Master-Detail
+Ctrl --> UI : 200 OK (Données structurées)
+deactivate Ctrl
+
+UI --> RH : afficherDashboardPriorise(badges, SC, totaux)
+
+' 5. Interaction UI (Vue Detail locale / Eager Loading)
+RH -> UI : cliquerSurLigneAgent()
+activate UI
+UI -> UI : deplierDetailCompetences()
+note left : Eager Loading :\nAffiche localement le tableau interne\ndes écarts spécifiques (E, En)\nsans nouvel appel API.
+deactivate UI
+
+deactivate UI
+
+@enduml

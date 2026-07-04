@@ -1,0 +1,61 @@
+# Structure et Explication du Projet GPEC FastAPI
+
+Ce document explique l'organisation actuelle et le rôle de chaque fichier dans votre projet de Gestion Prévisionnelle des Emplois et des Compétences (GPEC).
+
+## 1. Structure Globale
+Le projet suit une architecture standard pour les applications FastAPI, séparant les modèles de données, la logique métier et les routes API.
+
+```
+gpec-project/
+├── .env                # Variables d'environnement (actuellement vide)
+├── requirements.txt    # Liste des dépendances Python (FastAPI, SQLAlchemy, etc.)
+├── venv/               # Environnement virtuel Python
+└── app/                # Dossier principal de l'application
+    ├── __init__.py     # Rend le dossier 'app' importable comme module
+    ├── main.py         # Point d'entrée de l'API
+    ├── database.py     # Configuration des connexions aux bases de données
+    ├── models.py       # Définition des tables (SQLAlchemy)
+    ├── schemas.py      # Validation des données (Pydantic)
+    ├── crud.py         # Fonctions pour lire/écrire dans la base de données
+    └── api/            # (En cours) Dossier pour structurer les routes par modules
+```
+
+## 2. Détail des Fichiers
+
+### 📄 app/database.py
+C'est le cœur de la connexion. Il gère deux bases de données distinctes :
+- **NOVA-RH (gpec)** : La base existante pour les agents et la carrière.
+- **GPEC_DB (gpec_db)** : Votre nouvelle base pour les évaluations et les compétences.
+Il définit également la `Base` dont héritent tous les modèles.
+
+### 📄 app/models.py
+Contient la définition des tables SQL. On y trouve :
+- **Tables NOVA-RH** : `GaAgent`, `TEventCarriere`, `GaFormationSuivie`, etc.
+- **Tables GPEC** : `GpecCompetence`, `GpecEvaluation`, `GpecEcart`, `GpecPoste`, etc.
+Les relations sont définies pour maintenir la cohérence des données.
+
+### 📄 app/schemas.py
+Définit les "contrats" de données pour l'API. Ils servent à valider ce que l'utilisateur envoie (Create) et ce que l'API renvoie (Out). Cela garantit que les données respectent le format attendu (ex: matricule est une chaîne, date est une date).
+
+### 📄 app/crud.py
+Contient la logique d'interaction avec la base de données (Create, Read, Update, Delete). 
+- **Exemples** : `get_agent_by_matricule`, `create_competence`, `calculate_skill_gap`.
+- C'est ici que l'on manipule les sessions SQL.
+
+### 📄 app/main.py
+C'est le fichier que vous lancez avec Uvicorn. Ses rôles sont :
+- Initialiser l'application FastAPI.
+- Créer automatiquement les tables au démarrage (`startup_event`).
+- Définir les points d'entrée (Endpoints) comme :
+    - `GET /agents/{matricule}`
+    - `POST /evaluations/`
+    - `POST /evaluations/{id}/calculer-ecarts`
+
+## 3. Dépendances Clés
+- **FastAPI** : Le framework web.
+- **SQLAlchemy** : Pour transformer les objets Python en requêtes SQL.
+- **psycopg2** : Pour communiquer avec PostgreSQL.
+- **Pydantic** : Pour la validation des données.
+
+---
+Document généré le 12 Mars 2026.

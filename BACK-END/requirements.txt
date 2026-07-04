@@ -1,0 +1,21 @@
+fastapi
+uvicorn
+sqlalchemy
+psycopg2-binary
+pydantic
+pydantic-settings
+python-dotenv
+alembic
+joblib==1.4.2
+numpy==2.1.3
+pandas==2.2.3
+scikit-learn==1.5.2
+scipy
+xgboost==2.1.3
+sentence-transformers==3.3.1
+torch
+tqdm
+rank-bm25
+rapidfuzz
+chardet
+# shap (optionnel, cause des soucis d'install sur 3.13)

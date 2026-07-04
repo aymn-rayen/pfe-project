@@ -1,0 +1,294 @@
+@startuml
+title Diagramme de classes global - Système GPEC (NOVA-RH & GPEC-DB)
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam roundcorner 5
+
+' Couleurs premium pour le rendu graphique
+skinparam class {
+    BackgroundColor #FFF
+    BorderColor #2C3E50
+    ArrowColor #2C3E50
+    FontColor #2C3E50
+}
+
+' ==========================================================
+' ======================= PACKAGE NOVA ======================
+' ==========================================================
+
+package "NOVA RH (Base: gpec)" #F8F9FA {
+
+class GaAgent {
+  +matricule : String {PK}
+  +nom : String
+  +prenom : String
+  +date_naissance : Date
+  +date_recrutement : Date
+  +emploi : String {FK}
+  +libelleemploi : String
+  +sexe : String
+  +gsp : String
+  +classementpersonnel : String
+  --
+  +age() : Integer {property}
+  +evaluations() : List<GpecEvaluation> {property}
+}
+
+class TRefEmplois {
+  +codeemplois : String {PK}
+  +libellelongemplois : String
+  +libellecourtemplois : String
+  +etatactif : Boolean
+  +chef_dep_div : Boolean
+}
+
+class TEventCarriere {
+  +matricule : String {PK, FK}
+  +date_event : Date {PK}
+  +code_event : String {PK, FK}
+  +intituleevent : String
+  +famevent : String
+  +libelleposte : String
+  +codeposte : String
+  +gsp : String
+}
+
+class TRefEventCarriere {
+  +code_event : String {PK}
+  +libelle_event : String
+  +codefameventcar : String
+}
+
+class PromAvNoteAnnuel {
+  +id : Integer {PK}
+  +matricule : String {FK}
+  +annee : Integer
+  +note : Float
+  +societe : String
+}
+
+class GaFormationSuivie {
+  +id : Integer {PK}
+  +matricule : String {FK}
+  +theme : String
+  +date_debut : Date
+  +date_fin : Date
+}
+
+class GaFormationInitiale {
+  +idformationinitiale : Integer {PK}
+  +matricule : String {FK}
+  +libellediplome : String
+  +codediplome : String
+  +niveauformation : String
+  +libelleetablissement : String
+  +dateobtention : Date
+}
+
+class ThemeFormation {
+  +idtheme : Integer {PK}
+  +libelletheme : String
+}
+
+class GaLangueMaitrisee {
+  +idlanguemaitrisee : Integer {PK}
+  +agent_id : String {FK}
+  +langue : String
+  +niveauecrit : String
+  +niveaulu : String
+  +niveauparle : String
+}
+
+}
+
+' ==========================================================
+' ======================= PACKAGE GPEC ======================
+' ==========================================================
+
+package "Système GPEC (Base: gpec_db)" #EBF5FB {
+
+class GpecCategorie {
+  +id : Integer {PK}
+  +libelle : String
+}
+
+class GpecCompetence {
+  +id : Integer {PK}
+  +code : String
+  +libelle : String
+  +categorie_id : Integer {FK}
+}
+
+class GpecCompetenceRequise {
+  +id : Integer {PK}
+  +codeemplois : String
+  +competence_id : Integer {FK}
+  +niveau_requis : Integer
+}
+
+class GpecConditionPoste {
+  +id : Integer {PK}
+  +libelleposte : String
+  +code_poste : String
+  +temp_ST_Poste : Integer
+  +anciennete : Integer
+  +age_max : Integer
+  +ecartClassement : Integer
+  +Exercice_responsabilite : String
+  --
+  +impact_fin() : List<Dict> {property}
+  +sanctions_list() : List<Dict> {property}
+}
+
+class GpecConditionClassement {
+  +id : Integer {PK}
+  +condition_poste_id : Integer {FK}
+  +classement : String
+}
+
+class GpecDiplome {
+  +id : Integer {PK}
+  +libelle : String
+}
+
+class GpecConditionDiplome {
+  +id : Integer {PK}
+  +condition_poste_id : Integer {FK}
+  +diplome_id : Integer {FK}
+}
+
+class GpecSanction {
+  +id : Integer {PK}
+  +condition_poste_id : Integer {FK}
+  +type_sanction : String
+  +duree : String
+  +event_id : String
+}
+
+class GpecPosteVacant {
+  +id : Integer {PK}
+  +codeemplois : String
+  +condition_id : Integer {FK}
+  +date_publication : Date
+  +est_actif : Boolean
+  +statut : String
+}
+
+class GpecEvaluation {
+  +id : Integer {PK}
+  +matricule : String
+  +annee : Integer
+  +date_eval : Date
+  +evaluateur : String
+  +statut : String
+  +score_couverture : Numeric
+}
+
+class GpecEvaluationDetail {
+  +id : Integer {PK}
+  +evaluation_id : Integer {FK}
+  +competence_id : Integer {FK}
+  +niveau_obtenu : Integer
+}
+
+class GpecEcart {
+  +id : Integer {PK}
+  +evaluation_id : Integer {FK}
+  +competence_id : Integer {FK}
+  +niveau_requis : Integer
+  +niveau_actuel : Integer
+  +ecart : Integer
+  +ecart_normalise : Numeric
+}
+
+class GpecPlanDeveloppement {
+  +id : Integer {PK}
+  +matricule : String
+  +formation : String
+  +date_prevue : Date
+  +responsable : String
+  +statut : String
+  +priorite : Integer
+  +created_at : Date
+  +evaluation_detail_id : Integer {FK}
+}
+
+class GpecVoeuMobilite {
+  +id : Integer {PK}
+  +matricule : String
+  +code_poste : String
+  +date_voeu : Date
+  +commentaire : String
+  +priorite : Integer
+  +statut : String
+  +initiateur : String
+}
+
+class GpecHistoriqueMobilite {
+  +id : Integer {PK}
+  +matricule : String
+  +agent_nom : String
+  +ancien_poste : String
+  +nouveau_poste : String
+  +classement : String
+  +date_validation : Date
+  +statut : String
+}
+
+}
+
+' ==========================================================
+' ======================== SERVICES LOGIQUES =================
+' ==========================================================
+
+package "Couche Services (Business Logic)" #FEF9E7 {
+    class IntegrityService <<Service>> {
+        +get_orphan_report(db_nova, db_gpec) : Dict
+        +cleanup_orphans(db_gpec, orphan_matricules)
+        +migrate_job_code(db_gpec, old_code, new_code)
+    }
+}
+
+' ==========================================================
+' ======================== RELATIONS ========================
+' ==========================================================
+
+' ---------- RELATIONS NOVA-RH ----------
+GaAgent "1" *-- "0..*" TEventCarriere
+TRefEventCarriere "1" -- "0..*" TEventCarriere
+GaAgent "1" *-- "0..*" PromAvNoteAnnuel
+GaAgent "1" *-- "0..*" GaFormationSuivie
+GaAgent "1" *-- "0..*" GaFormationInitiale
+TRefEmplois "0..1" -- "0..*" GaAgent
+
+' ---------- RELATIONS GPEC ----------
+GpecCategorie "1" *-- "0..*" GpecCompetence
+GpecCompetence "1" -- "0..*" GpecCompetenceRequise
+GpecConditionPoste "1" *-- "0..*" GpecSanction
+GpecConditionPoste "1" *-- "0..*" GpecConditionClassement
+GpecConditionPoste "1" *-- "0..*" GpecConditionDiplome
+GpecDiplome "1" -- "0..*" GpecConditionDiplome
+GpecConditionPoste "0..1" -- "0..*" GpecPosteVacant
+
+' ---------- RELATIONS LOGIQUES / TRANSVERSALES ----------
+GpecEvaluation "1" *-- "1..*" GpecEvaluationDetail
+GpecCompetence "1" -- "0..*" GpecEvaluationDetail
+GpecEvaluation "1" *-- "0..*" GpecEcart
+GpecCompetence "1" -- "0..*" GpecEcart
+GpecEvaluationDetail "1" *-- "0..*" GpecPlanDeveloppement
+
+' ---------- SOFT LINKS (INTER-SCHEMA INTEGRITY) ----------
+' Ces liens sont gérés par la couche service, pas par des contraintes SQL natives
+GpecEvaluation "0..*" ..> GaAgent : "<<soft link>>\nmatricule"
+GpecCompetenceRequise "0..*" ..> TRefEmplois : "<<soft link>>\ncodeemplois"
+GpecConditionPoste "0..*" ..> TRefEmplois : "<<soft link>>\ncode_poste"
+GpecPlanDeveloppement "0..*" ..> GaAgent : "<<soft link>>\nmatricule"
+
+' Le service d'intégrité surveille ces liens
+IntegrityService ..> GaAgent : "check exist"
+IntegrityService ..> GpecEvaluation : "detect orphans"
+IntegrityService ..> TRefEmplois : "check job codes"
+
+@enduml

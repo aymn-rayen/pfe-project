@@ -1,0 +1,89 @@
+@startuml
+title Diagramme de Séquence de Conception : Matching Intelligent GPEC
+
+' Configuration visuelle conforme UML 2.0
+skinparam style strictuml
+skinparam sequenceMessageAlign center
+skinparam shadowing false
+
+' Acteur Principal (Humain)
+actor ":Gestionnaire RH" as RH
+
+' Objets du système (Pattern BCE)
+participant "fMatching : Interface" as UI <<Boundary>>
+participant "cMatching : Controleur" as Ctrl <<Control>>
+participant "dbGPEC : BaseDonnees" as DB <<Entity>>
+participant "moteur : MoteurMatching" as Engine <<Control>>
+
+' Acteur Secondaire (Système Externe)
+actor ":Système NOVA-RH" as NOVA <<Secondary>>
+
+RH -> UI : lancerMatching(codePoste)
+activate UI
+
+UI -> Ctrl : demarrerTraitement(codePoste)
+activate Ctrl
+
+' Étape 1 : Récupération des données
+Ctrl -> DB : recupererExigences(codePoste)
+activate DB
+DB --> Ctrl : exigencesPoste
+deactivate DB
+
+Ctrl -> NOVA : extraireDonneesAgents()
+activate NOVA
+NOVA --> Ctrl : agentsBruts
+deactivate NOVA
+
+' Étape 2 : Phase 1 - Filtrage Multi-Critères
+group opt [Phase 1 : Filtrage d'Éligibilité]
+    Ctrl -> Engine : filtrerCandidats(agentsBruts, exigencesPoste)
+    activate Engine
+    
+    note right of Engine
+        **Critères de filtrage :**
+        1. Diplôme minimum requis
+        2. Ancienneté (Groupe Sonelgaz)
+        3. Temps sur poste équivalent
+        4. Temps sur poste actuel
+        5. Âge maximum autorisé
+        6. Absence de sanctions/restrictions
+    end note
+    
+    Engine --> Ctrl : listeEligibles
+    deactivate Engine
+end
+
+' Gestion de la décision
+alt [listeEligibles est vide]
+    Ctrl --> UI : notifierEchec("Aucun candidat éligible")
+    UI --> RH : afficherMessage("Aucun profil ne remplit les critères administratifs")
+else [listeEligibles non vide]
+    
+    ' Étape 3 : Phase 2 - Scoring et Similarité
+    group loop [pour chaque agent de listeEligibles]
+        Ctrl -> Engine : calculerScorePondere(agent)
+        activate Engine
+        Engine --> Ctrl : scorePondere
+        deactivate Engine
+        
+        opt [scorePondere >= 60%]
+            Ctrl -> Engine : calculerSimilariteCosinus(agent)
+            activate Engine
+            Engine --> Ctrl : scoreProximite
+            deactivate Engine
+        end
+    end
+    
+    Ctrl -> Ctrl : classerEtTrierResultats()
+    activate Ctrl
+    deactivate Ctrl
+    
+    Ctrl --> UI : renvoyerResultats(listeTriee)
+    deactivate Ctrl
+    
+    UI --> RH : afficherDashboard(listeTriee)
+    deactivate UI
+end
+
+@enduml

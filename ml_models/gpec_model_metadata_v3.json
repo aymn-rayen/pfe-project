@@ -1,0 +1,49 @@
+{
+    "version": "v3 — CalibratedClassifierCV cv=5 + Bootstrap + DeLong + Permutation + NestedCV",
+    "train_date": "2026-05-25 15:41",
+    "best_threshold": 0.170811,
+    "best_params": {
+        "n_estimators": 522,
+        "max_depth": 3,
+        "learning_rate": 0.04670225250232064,
+        "subsample": 0.863752198443138,
+        "colsample_bytree": 0.6108168116599519,
+        "min_child_weight": 1,
+        "gamma": 1.0070337492653807,
+        "reg_alpha": 0.0002191076316292233,
+        "reg_lambda": 0.8155574493425374
+    },
+    "test_pr_auc": 0.8811,
+    "test_roc_auc": 0.9823,
+    "test_recall": 0.9036,
+    "test_precision": 0.6409,
+    "test_f1": 0.7499,
+    "test_f2": 0.8351,
+    "bootstrap_pr_auc": [
+        0.8813,
+        0.8641,
+        0.897
+    ],
+    "bootstrap_recall": [
+        0.9036,
+        0.8856,
+        0.9227
+    ],
+    "nested_cv_mean": 0.8607,
+    "nested_cv_std": 0.0056,
+    "nested_cv_gap": 0.0204,
+    "production_estimate": 0.8607,
+    "permutation_pvalue": 0.0196,
+    "ece_calibration": 0.0029,
+    "n_features": 24,
+    "n_engineered": 12,
+    "dataset_size": 63785,
+    "departure_rate": 0.087,
+    "scale_pos_weight": 10.5,
+    "new_features_v2": [
+        "stag_sat_mask",
+        "senior_sans_promo",
+        "plateau_perf",
+        "frustration_formation"
+    ]
+}
